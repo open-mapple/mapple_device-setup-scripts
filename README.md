@@ -1,4 +1,4 @@
-# mapple_device_setup_scripts
+# mapple_device-setup-scripts
 
 Reads a MediaTek phone's open Android trees and does the deterministic part of a port, with no guessing: it writes a device
 repository skeleton, a match report against Open Mapple's drivers and a porting brief. Facts only: every line says where it was read
@@ -14,7 +14,7 @@ It reads source trees, not a firmware dump: nothing is unpacked from the phone's
 | --- | --- |
 | `--android-device` | the phone's Android device tree source: the repository `android_device_<brand>_<codename>` (it has `BoardConfig.mk` and `device.mk`), with the trees it inherits, `android_device_<brand>_<soc>-common`, as folders beside it |
 | `--android-kernel` | the vendor's kernel source for the phone (it has `arch/arm64/boot/dts` and `arch/arm64/configs`) |
-| `--ours` (optional, repeatable) | Open Mapple's driver sources, for the match report: folders of a repo sync of our manifest (`repo init -u https://github.com/open-mapple/manifest -b main && repo sync`), such as `kernel/mediatek/mt6781` and `mapple/loader` |
+| `--ours` (optional, repeatable) | Open Mapple's driver sources, for the match report: folders of a repo sync of our manifest (`repo init -u https://github.com/open-mapple/manifest -b ios-16.7-xnu8796 && repo sync`), such as `kernel/mediatek/mt6781` and `mapple/loader` |
 | `--fdt`, `--gpt` (optional) | the phone's own device tree and partition table, pulled with adb, identifiers masked |
 
 ```sh
@@ -31,7 +31,7 @@ and the brief says which command pulls them.
 
 MediaTek only. If the trees are Qualcomm's or any other vendor's (a `TARGET_BOARD_PLATFORM` such as `sm6150`, `CONFIG_ARCH_QCOM`,
 a `qcom,` root compatible in `--fdt`), the run stops and writes nothing; SM7150 phones belong to the Qualcomm line
-(`xnu_kernel_qcom_common`, `xnu_device_xiaomi_sweet`, `xnu_device_google_sunfish`).
+(`xnu_kernel_qcom-common`, `xnu_device_xiaomi_sweet`, `xnu_device_google_sunfish`).
 
 The script stops rather than guesses. It prints the SoC and where it read it at the start of a run, and writes both in `BRIEF.md`.
 It looks, in this order, at `TARGET_BOARD_PLATFORM` (the device tree's makefiles and the `include` / `inherit-product` lines into

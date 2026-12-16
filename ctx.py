@@ -122,7 +122,7 @@ class Ctx:
         qc = any(v == "Qualcomm" for v, _ in ev)
         raise SystemExit("mapple-bringup: these trees are %s:\n%s\nThis tool only handles MediaTek phones, so nothing was written.%s" % (
             "Qualcomm's" if qc else "not MediaTek's", "\n".join("  " + e for _, e in ev),
-            "\nFor SM7150 phones see the Qualcomm line: xnu_kernel_qcom_common and the device repos xnu_device_xiaomi_sweet and "
+            "\nFor SM7150 phones see the Qualcomm line: xnu_kernel_qcom-common and the device repos xnu_device_xiaomi_sweet and "
             "xnu_device_google_sunfish." if qc else ""))
 
     def find_soc(self, given):
