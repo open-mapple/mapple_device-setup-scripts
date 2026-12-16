@@ -30,6 +30,22 @@ grep -q "^PRODUCT_NAME = 'Redmi Note 9'" "$tmp/out/merlinx/adt.py" || fail "adt.
 echo "match                mt6768 from the common tree's TARGET_BOARD_PLATFORM, overlay merlin, 6x A55 + 2x A75, no mt6781"
 echo "match                device.conf soc_vendor, machine, boot and the boot image header; adt.py with what it could not read left empty"
 
+# the Crystal line: no adt.py or build-line keys, the adt flag names the phone, a 25 GiB root; board, xs_parts and slow_boot only when asked
+run --line crystal --board J172 --xs-parts 0 --slow-boot --out "$tmp/cr" >/dev/null || fail "the Crystal run stopped"
+c="$tmp/cr/merlinx/device.conf"
+[ ! -e "$tmp/cr/merlinx/adt.py" ] || fail "Crystal wrote adt.py"
+grep -q "$(printf '\\tadt\\t--merlinx')" "$c" || fail "Crystal device.conf adt"
+for kv in root_size:25g root_size_22:20g split_size:27 light_ui:1 board:J172 xs_parts:0 slow_boot:1 bluetooth:0 audio:0 payload_max:; do
+	grep -q "$(printf '\t%s\t%s$' "${kv%%:*}" "${kv#*:}")" "$c" || fail "Crystal device.conf ${kv%%:*}"
+done
+! grep -qE "^	(soc_vendor|machine|boot|gpu|bootimg_[a-z_]*)	" "$c" || fail "Crystal wrote the build line's keys"
+run --line crystal --out "$tmp/cr2" >/dev/null || fail "the plain Crystal run stopped"
+! grep -qE "^	(board|xs_parts|slow_boot)	" "$tmp/cr2/merlinx/device.conf" || fail "board, xs_parts or slow_boot written unasked"
+python3 -I "$here/bringup.py" x --android-device "$dev" --android-kernel "$ker" --board J172 --out "$tmp/o9" >"$tmp/err" 2>&1 && fail "--board without --line crystal"
+grep -q "^mapple-bringup: --board is for --line crystal" "$tmp/err" && [ ! -e "$tmp/o9" ] || fail "no clear stop for --board on the default line"
+run --line crystal --board "J 172" --out "$tmp/o10" >"$tmp/err" 2>&1 && fail "a board name with a space"
+echo "match                --line crystal: no adt.py or build-line keys, adt --merlinx, 25g/20g/27, board, xs_parts, slow_boot only when asked"
+
 # the device tree alone: nothing names the SoC any more
 mkdir "$tmp/alone"
 ln -s "$(cd "$dev" && pwd)" "$tmp/alone/device_merlinx"
