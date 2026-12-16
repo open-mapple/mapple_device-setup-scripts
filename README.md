@@ -64,6 +64,23 @@ The trees do not say everything. LK's reservations, framebuffer and panel come f
 its run-time pools only `/proc/iomem` says; registers as LK leaves them, SSPM and DVFS tables, calibration and rail values need
 a probe. These are listed, not guessed.
 
+## Crystal line
+
+`--line crystal` writes the `device.conf` of the iPadOS 18 line (Crystal 1.0); the default, `sydney`, is the iOS 16 line's. Crystal's
+build reads fewer keys: no `adt.py`, `soc_vendor`, `machine`, `boot`, `gpu` or `bootimg_*`, and the `adt` line starts with `--<name>`,
+so the ADT builder needs a `--<name>` block (the brief lists the facts for it). What it writes:
+
+| key | value |
+| --- | --- |
+| `cmdline` | the built-in boot line (merged over the line's common one, baked into the payload): `cpus`, `mp_ufslun` and `mp_ufsroot` from the trees and nothing else. No arguments that write storage or drive a rail: a run proves one, then it moves in |
+| `root_size`, `root_size_22`, `split_size` | `25g`, `20g`, `27`: a fresh install's root in a 27 GiB `xnusys`, or 20 GiB in a 22 GiB one. Your phone's free space decides |
+| `light_ui` | `1`: Reduce Motion and the lighter UI |
+| `bluetooth`, `audio` | `0` until a run shows them work |
+| `payload_max` | empty, under a comment: your loader build says |
+| `board`, `xs_parts`, `slow_boot` | only when asked: `--board J172` (the root answers to that board, not the iPhone XS's `D321`), `--xs-parts 0` (nothing from the iPhone XS image), `--slow-boot` (`LastSystemVersion` seeded, for a core slow enough that `DataMigration` holds SpringBoard back) |
+
+`loader`, the install layouts' boot lines and flags, and the modem's start-up settings are found by runs and not written.
+
 ## Install
 
 Python 3, `dtc` (it only reads the phone's own tree), `git`, and `adb` for the phone's files:
@@ -128,6 +145,9 @@ EOF
 `proof/spaced.sh` regenerates the realme 8i from its trees and a masked copy of its own tree and GPT, and compares with the real
 device repository, the ADT builder's constants and the notes of the bring-up (`proof/check.py` holds each expected value and where
 it is stated). It prints what matches, what differs and why, and what the sources cannot give.
+
+`proof/crystal.sh` regenerates the same phone with `--line crystal` and prints every difference to the real Crystal device repository
+(10 keys match; the rest are run-proven values and scaffolding, each with its reason in `proof/crystal_check.py`).
 
 `proof/merlinx.sh` reads the Redmi Note 9 (MT6768) from LineageOS's public trees (`android_device_xiaomi_merlinx`, `..._mt6768-common`
 beside it, `android_kernel_xiaomi_mt6768`) and checks the SoC is found in the common tree, nothing of mt6781 appears, and that missing
