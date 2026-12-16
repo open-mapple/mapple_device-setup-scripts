@@ -101,6 +101,22 @@ def adt_py(c):
     return "\n".join(L)
 
 
+def crystal_conf(c, out):
+    """The Crystal line's keys after the common ones. cmdline above is the built-in boot line (merged over the line's common one,
+    baked into the payload): only what the trees state, nothing that writes storage or drives a rail until a run proves it."""
+    out += key("payload_max", None, "payload_max: the largest payload the loader takes, in hex (0x3fe0000 on the realme 8i): from your loader build; no tree states it")
+    out += ["# root_size: the root a fresh install builds, in a split_size GiB xnusys; root_size_22 for a 22 GiB one: your phone's free space decides",
+            "\troot_size\t25g", "\troot_size_22\t20g", "\tsplit_size\t27", "\tlight_ui\t1"]
+    if c.root_board:
+        out += ["# board: the root answers to this board, not the iPhone XS's D321", "\tboard\t%s" % c.root_board]
+    if c.xs_parts == "0":
+        out += ["# xs_parts 0: nothing from the iPhone XS image", "\txs_parts\t0"]
+    if c.slow_boot:
+        out += ["# slow_boot: LastSystemVersion seeded, so DataMigration does not hold SpringBoard's check-in on a slow core", "\tslow_boot\t1"]
+    out += ["\tbluetooth\t0", "\taudio\t0"]
+    return out
+
+
 def device_conf(c):
     name = c.name
     vendor = (c.board.get("PRODUCT_MANUFACTURER") or "unknown")
@@ -112,7 +128,8 @@ def device_conf(c):
     if lun is not None:
         args.append("mp_ufslun=%d" % lun)
     args.append("mp_ufsroot=xnusys")
-    adt = []
+    crystal = c.line == "crystal"
+    adt = ["--" + name] if crystal else []
     if get(c, "storage", "type") == "ufs":
         adt.append("--ufs")
     if "audio" in c.facts:
@@ -121,11 +138,14 @@ def device_conf(c):
         adt.append("--torch")
     out = ["# %s. Written by mapple-bringup from the vendor's trees: facts only, nothing here has run on the phone." % c.title,
            "device %s" % name, "\ttitle\t%s (%s)" % (c.title, name), "\tvendor\t%s" % vendor,
-           "\tsoc\t%s" % c.soc_name()] + boot_keys(c) + ["\tdefconfig\t%s_defconfig" % name, "\tfirmware\tpull-firmware.sh",
+           "\tsoc\t%s" % c.soc_name()] + ([] if crystal else boot_keys(c)) + ["\tdefconfig\t%s_defconfig" % name, "\tfirmware\tpull-firmware.sh",
            "\tmaintainer\t%s" % c.maintainer, "\tcmdline\t%s" % " ".join(args), "\tadt\t%s" % " ".join(adt)]
-    out += key("gpu", "mali" if get(c, "gpu", "mali") else "none", "")
-    out += key("payload_max", None, "payload_max: the largest payload the loader takes, in hex (0x3fe0000 on the realme 8i): from your loader build; no tree states it")
-    out += key("root_size", None, "root_size: the size of the root image mka builds (16g on the realme 8i): your choice; no tree states it")
+    if crystal:
+        out = crystal_conf(c, out)
+    else:
+        out += key("gpu", "mali" if get(c, "gpu", "mali") else "none", "")
+        out += key("payload_max", None, "payload_max: the largest payload the loader takes, in hex (0x3fe0000 on the realme 8i): from your loader build; no tree states it")
+        out += key("root_size", None, "root_size: the size of the root image mka builds (16g on the realme 8i): your choice; no tree states it")
     for st, areas in STATUS:
         notes = []
         for a in areas:
@@ -220,7 +240,9 @@ def brief(c, rows):
         L += ["## Not named in our trees (likely a driver of its own)", ""] + ["- %s %s" % m for m in miss] + [""]
     L += ["## Next steps", "",
           "1. Run the probes below on the phone (Android, root), read only; share them with identifiers masked. Fill every empty value "
-          "in `device.conf` and `adt.py` (each has a comment); mka stops on an empty required key and names it.",
+          "in `device.conf`%s (each has a comment); mka stops on an empty required key and names it." % (
+              ", and add a `--%s` block to build/mapple/tools/mkadt.py from the facts below (RAM, framebuffer, devices)" % c.name
+              if c.line == "crystal" else " and `adt.py`"),
           "2. Make the GPT carve for `xnusys` (room: see storage facts) in files first; write it to the phone only on your word.",
           "3. Boot with nothing of the phone's: loader banner and the kernel's first lines in pstore.",
           "4. Memory: use the holes above; then storage read-only, display, touch, keys; then the rest, one boot-arg each, "
@@ -234,7 +256,8 @@ def brief(c, rows):
 def empty_values(c, out):
     """[(file, key)] of the values the porter has to fill: empty lines in device.conf, None or '' in adt.py."""
     conf = open(os.path.join(out, c.name, "device.conf")).read()
-    adt = open(os.path.join(out, c.name, "adt.py")).read()
+    p = os.path.join(out, c.name, "adt.py")
+    adt = open(p).read() if os.path.exists(p) else ""
     return [("device.conf", k) for k in re.findall(r"^\t(\w+)\t$", conf, re.M)] + \
            [("adt.py", k) for k in re.findall(r"^(\w+) = (?:None|'')$", adt, re.M)] + \
            [("adt.py", "ABOUT model")] * ("model=''" in adt)
@@ -246,8 +269,9 @@ def write(c, out):
     rows = match(c) if c.ours else []
     files = {os.path.join(c.name, "device.conf"): device_conf(c), os.path.join(c.name, "configs", c.name + "_defconfig"): d,
              os.path.join(c.name, "configs", c.name + ".config"): f, os.path.join(c.name, "boot-args.txt"): boot_args(c),
-             os.path.join(c.name, "adt.py"): adt_py(c),
              "report.md": report(c, rows), "BRIEF.md": brief(c, rows),
              "facts.json": json.dumps({"facts": c.facts, "gaps": c.gaps, "match": rows}, indent=1, sort_keys=True) + "\n"}
+    if c.line != "crystal":
+        files[os.path.join(c.name, "adt.py")] = adt_py(c)
     for p, text in files.items():
         open(os.path.join(out, p), "w").write(text)
